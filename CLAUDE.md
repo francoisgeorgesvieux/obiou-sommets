@@ -360,6 +360,15 @@ puis `railway config plan` (lecture seule) avant tout `apply`. Un plan propre di
   être dans le gestionnaire du propriétaire, pour chaque environnement.
 - **Secrets** : les poser avec `infra/scripts/set-cms-secrets.sh <env>`, pas avec le formulaire du
   dashboard, qui a produit deux fois des variables vides (invisibles une fois scellées).
+- **Accès API de Claude sur staging** (demandé par le propriétaire le 2026-11-27) : compte
+  `claude-tests@sommets.obiou.eu`, administrateur, **sans mot de passe**, ouvert par le jeton statique
+  `CLAUDE_API_TOKEN` (cms de staging seulement). `entrypoint.cjs` le pose à chaque démarrage, le
+  suspend si la variable disparaît, et refuse de démarrer si elle est posée en production. Le
+  propriétaire le crée ou le retire avec `infra/scripts/set-claude-token.sh [revoke]` ; la copie
+  locale est dans `~/.config/obiou-sommets/staging-claude-token`, que Claude utilise sans l'afficher :
+  `curl -H "Authorization: Bearer $(cat ~/.config/obiou-sommets/staging-claude-token)" …`.
+  Essayé le 2026-11-30 sur un Directus 12.3 local : jeton accepté (`/schema/snapshot` 200), relance
+  idempotente, révocation (401), refus en production et d'un jeton court.
 - **Licence Directus** : sans clé, le niveau Core ignore les règles de permission personnalisées.
   Le rôle « Agent IA » (MCP admin) **ne doit pas être activé** avant une licence Innovation Grant active.
 - **Sauvegardes** : chiffrées vers la clé publique age dans `AGE_RECIPIENT`. La clé privée est chez le
