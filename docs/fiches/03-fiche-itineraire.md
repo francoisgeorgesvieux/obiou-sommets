@@ -1,6 +1,6 @@
 # Fiche : Afficher la fiche d'un itinéraire
 
-> Statut : **à valider** · Rédigée le 2026-11-28 · Validée le <date> par le propriétaire
+> Statut : **validée** · Rédigée le 2026-11-28 · Validée le 2026-11-30 par le propriétaire
 
 ## Problème
 
@@ -77,14 +77,27 @@ téléchargement, puis le texte.
 - [ ] Sans WebGL, la page reste servie avec texte, chiffres et téléchargement.
 - [ ] Démo sur staging avec une de tes sorties, avant la production (changement visible du site).
 
-## Questions ouvertes
+## Décisions du 2026-11-30
 
-1. **Vues SQL dans cette feature** : je propose de faire la feature 2 en même temps, limitée à ce
-   que la fiche affiche, plutôt qu'une fiche et une livraison à part pour un socle invisible.
-   D'accord ?
-2. **Sorties en Corée avant la feature 5** : la carte IGN y est vide. Je propose un repli simple sur
-   OpenTopoMap hors de France dès maintenant (déjà prévu comme repli en D9), MapTiler viendra avec la
-   feature 5. Ou on attend la feature 5 et les fiches coréennes restent sans fond de carte ?
-3. **Heure de départ de « Ma sortie »** : la maquette l'affiche (« départ 6 h 10 »). Les sorties
-   publiques sont décidées, mais l'heure en dit un peu plus sur tes habitudes. Je propose de
-   l'afficher ; dis-moi si tu préfères garder seulement la date et la durée.
+Le propriétaire a validé la fiche et les trois propositions :
+
+1. **Vues SQL dans cette feature** : oui, la feature 2 est faite en même temps, limitée à ce que la
+   fiche affiche (vues `public_regions`, `public_itineraires`, `public_itineraires_sommets`,
+   `public_etapes`, `public_itineraires_poi`, `public_points_depart`, `public_sorties`,
+   `public_exports`).
+2. **Hors de France** : repli sur OpenTopoMap dès maintenant ; MapTiler viendra avec la feature 5.
+3. **Heure de départ** de « Ma sortie » : affichée, comme sur la maquette.
+
+## Ce qui a été fait (2026-12-01)
+
+- Vues dans le schéma Postgres `site` (`apps/cms/db/views.sql`), rôle `site_lecture` qui ne lit
+  qu'elles. Le cms les supprime avant `schema apply` et les recrée après, à chaque démarrage.
+- `packages/db` : test de contrat (colonnes exactes, aucune valeur privée, rôle sans droit sur les
+  tables) et base de test synthétique ; `packages/domain` : types et formats partagés.
+- Page `/itineraires/[slug]`, 404 propre, téléchargements à l'adresse `/itineraires/<slug>/trace.<format>`
+  (redirigés vers le fichier que Directus sert ; lecture publique du seul dossier `exports`, posée
+  par le cms au démarrage).
+- Essai local de bout en bout sur Directus 12.3 : itinéraire publié avec une trace synthétique,
+  affiché en entier ; repassé en brouillon, 404 ; sentier côtier sans sommet affiché par sa région.
+  **Limite** : sans licence, Directus ignore la règle qui ouvre le dossier `exports` (403 mesuré,
+  200 sans la règle) ; le téléchargement se vérifie donc sur staging, qui a la licence.

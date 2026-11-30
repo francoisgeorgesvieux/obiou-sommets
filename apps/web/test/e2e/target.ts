@@ -19,3 +19,12 @@ export const target = {
     ? process.env.E2E_DATABASE !== '0'
     : Boolean(deployedUrl) || Boolean(process.env.NUXT_DATABASE_URL),
 }
+
+/**
+ * The synthetic content of @obiou/db (SEED) is in the database: the local build on a test database
+ * (`pnpm --filter @obiou/db test-db …`, then NUXT_DATABASE_URL), never a deployed site. E2E_SEEDED=0
+ * or 1 says otherwise.
+ */
+export const seeded = process.env.E2E_SEEDED
+  ? process.env.E2E_SEEDED === '1'
+  : !deployedUrl && Boolean(process.env.NUXT_DATABASE_URL)
