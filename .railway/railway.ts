@@ -64,7 +64,9 @@ export default defineRailway((ctx) => {
     // Secrets set by the owner with infra/scripts/set-cms-secrets.sh. They MUST stay listed:
     // omitting a variable here makes `railway config apply` delete it.
     // No EMAIL_* on purpose: Railway Hobby blocks outbound SMTP.
-    env: { SECRET: preserve(), ADMIN_EMAIL: preserve(), LICENSE_KEY: preserve(), DB_CLIENT: preserve(), DB_CONNECTION_STRING: preserve(), IP_TRUST_PROXY: preserve(), PORT: preserve(), PUBLIC_URL: preserve(), RATE_LIMITER_ENABLED: preserve(), STORAGE_LOCATIONS: preserve(), STORAGE_S3_BUCKET: preserve(), STORAGE_S3_DRIVER: preserve(), STORAGE_S3_ENDPOINT: preserve(), STORAGE_S3_KEY: preserve(), STORAGE_S3_REGION: preserve(), STORAGE_S3_ROOT: preserve(), STORAGE_S3_SECRET: preserve(), TELEMETRY: preserve() },
+    env: { SECRET: preserve(), ADMIN_EMAIL: preserve(), LICENSE_KEY: preserve(), DB_CLIENT: preserve(), DB_CONNECTION_STRING: preserve(), IP_TRUST_PROXY: preserve(), PORT: preserve(), PUBLIC_URL: preserve(), RATE_LIMITER_ENABLED: preserve(), STORAGE_LOCATIONS: preserve(), STORAGE_S3_BUCKET: preserve(), STORAGE_S3_DRIVER: preserve(), STORAGE_S3_ENDPOINT: preserve(), STORAGE_S3_KEY: preserve(), STORAGE_S3_REGION: preserve(), STORAGE_S3_ROOT: preserve(), STORAGE_S3_SECRET: preserve(), TELEMETRY: preserve(),
+      // Claude's static API token for its test account, staging only (see apps/cms/obiou/entrypoint.cjs).
+      ...(prod ? {} : { CLAUDE_API_TOKEN: preserve() }) },
   });
 
   // Daily dump, restore check, age encryption, upload. Production only.

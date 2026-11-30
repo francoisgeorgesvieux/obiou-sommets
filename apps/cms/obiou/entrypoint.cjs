@@ -12,7 +12,8 @@
  *      site (`site` schema, db/views.sql) dropped before and created again after: a view would
  *      block a column change;
  *   4. let visitors download the generated exports (public read of the `exports` folder only);
- *   5. hand off to pm2-runtime, exactly like the stock image.
+ *   5. staging only: give Claude's test account its static API token (CLAUDE_API_TOKEN);
+ *   6. hand off to pm2-runtime, exactly like the stock image.
  *
  * Any failing step exits non-zero so Railway keeps the previous deployment.
  */
@@ -84,6 +85,50 @@ async function checkDatabaseAndConfig() {
   if (!process.env.LICENSE_KEY && !process.env.LICENSE_TOKEN) {
     console.warn('[obiou] WARNING: no Directus license key. Core tier ignores custom permission rules;');
     console.warn('[obiou]          the AI agent role must not be enabled until a license is active.');
+  }
+}
+
+const CLAUDE_EMAIL = 'claude-tests@sommets.obiou.eu';
+
+/**
+ * Claude's own account on staging, so it can test through the API without signing in
+ * (asked by the owner on 2026-11-27). Administrator, no password: only the static token
+ * in CLAUDE_API_TOKEN opens it. Removing the variable and redeploying revokes it.
+ * Never created in production, even if the variable is set there by mistake.
+ */
+async function syncClaudeAccount() {
+  if (process.env.DB_CLIENT !== 'pg') return;
+  const token = process.env.CLAUDE_API_TOKEN?.trim() ?? '';
+  const production = process.env.RAILWAY_ENVIRONMENT_NAME === 'production';
+  if (token && production) fail('CLAUDE_API_TOKEN is for staging only; remove it from production.');
+  if (token && token.length < 32) fail('CLAUDE_API_TOKEN is too short (32 characters minimum).');
+
+  const { Client } = apiRequire('pg');
+  const client = new Client({ connectionString: process.env.DB_CONNECTION_STRING });
+  await client.connect();
+  try {
+    if (!token) {
+      const { rowCount } = await client.query(
+        "update directus_users set token = null, status = 'suspended' where email = $1 and token is not null",
+        [CLAUDE_EMAIL],
+      );
+      if (rowCount) console.log('[obiou] Claude test account: token revoked');
+      return;
+    }
+    const role = await client.query(
+      `select a.role from directus_access a join directus_policies p on p.id = a.policy
+        where p.admin_access and a.role is not null order by a.role limit 1`,
+    );
+    if (!role.rows[0]) fail('no administrator role found for the Claude test account.');
+    await client.query(
+      `insert into directus_users (id, first_name, last_name, email, role, status, token, provider)
+       values (gen_random_uuid(), 'Claude', 'tests staging', $1, $2, 'active', $3, 'default')
+       on conflict (email) do update set role = excluded.role, status = 'active', token = excluded.token`,
+      [CLAUDE_EMAIL, role.rows[0].role, token],
+    );
+    console.log('[obiou] Claude test account: token set');
+  } finally {
+    await client.end();
   }
 }
 
@@ -168,6 +213,7 @@ async function main() {
   }
   await createViews();
   await allowPublicExports();
+  await syncClaudeAccount();
 
   const pm2Runtime = apiRequire.resolve('pm2/bin/pm2-runtime');
   const pm2 = spawn(node, [pm2Runtime, 'start', 'ecosystem.config.cjs'], { stdio: 'inherit', cwd });
