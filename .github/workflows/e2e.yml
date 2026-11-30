@@ -31,8 +31,22 @@ jobs:
         target: ${{ fromJSON(github.event_name == 'schedule' && '["local","staging","production"]' || format('["{0}"]', inputs.target)) }}
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # `local` reads a throwaway database with the synthetic content of @obiou/db (route pages).
+      NUXT_DATABASE_URL: ${{ matrix.target == 'local' && 'postgres://postgres:test@localhost:5432/obiou_e2e' || '' }}
       # Empty for `local`: Playwright then builds the site and serves it itself.
       E2E_BASE_URL: ${{ matrix.target == 'staging' && 'https://web-staging-6028.up.railway.app' || matrix.target == 'production' && 'https://sommets.obiou.eu' || '' }}
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -49,6 +63,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Browsers for Playwright
         run: pnpm --filter web exec playwright install --with-deps chromium firefox webkit
+      - name: Test database (synthetic content)
+        if: matrix.target == 'local'
+        run: pnpm --filter @obiou/db test-db postgres://postgres:test@localhost:5432/postgres obiou_e2e
       - run: pnpm e2e
       - name: Report
         if: failure()

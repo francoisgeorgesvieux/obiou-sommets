@@ -1,4 +1,6 @@
+import { SEED } from '@obiou/db'
 import { expect, test, withoutMapTiles } from './fixtures'
+import { seeded } from './target'
 
 // Firefox on Linux refuses WebGL, and MapLibre throws: the page used to become a Nuxt error page
 // (measured in CI on 2026-09-17). A visitor whose browser blocks WebGL must still get the site.
@@ -23,6 +25,16 @@ test.describe('browser without WebGL', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Obiou Sommets')
     await expect(page.locator('.statut')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Carte du massif du Dévoluy' }))
+      .toContainText('La carte a besoin de WebGL')
+  })
+
+  test('still serves a route page with its text, figures and download', async ({ page }) => {
+    test.skip(!seeded, 'needs the synthetic content (local build on a test database)')
+    await page.goto(`/itineraires/${SEED.boucle.slug}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(SEED.boucle.nom)
+    await expect(page.getByTestId('chiffre-distance')).toBeVisible()
+    await expect(page.getByTestId('telecharger')).toBeVisible()
+    await expect(page.getByRole('region', { name: `Carte de l’itinéraire ${SEED.boucle.nom}` }))
       .toContainText('La carte a besoin de WebGL')
   })
 })
