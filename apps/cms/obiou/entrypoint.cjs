@@ -11,7 +11,8 @@
  *   3. apply the versioned schema snapshot, when one is committed, with the public views of the
  *      site (`site` schema, db/views.sql) dropped before and created again after: a view would
  *      block a column change;
- *   4. let visitors download the generated exports (public read of the `exports` folder only);
+ *   4. move language codes to `fr` / `en`, then let visitors download the generated exports
+ *      (public read of the `exports` folder only);
  *   5. staging only: give Claude's test account its static API token (CLAUDE_API_TOKEN);
  *   6. hand off to pm2-runtime, exactly like the stock image.
  *
@@ -175,6 +176,45 @@ async function createViews() {
  */
 const EXPORTS_RULE = { folder: { name: { _eq: 'exports' } } };
 
+/**
+ * Language codes are `fr` and `en` (docs/05): the publication hook and the site read those. The
+ * first languages were created by hand as `fr-FR` and `en-US` (Directus's defaults). Moves every
+ * translation row to the short code and removes the long one, in one transaction; does nothing
+ * once done. Decided by the owner on 2026-12-01.
+ */
+const LANGUAGE_CODES = { 'fr-FR': 'fr', 'en-US': 'en' };
+
+async function normalizeLanguages() {
+  if (process.env.DB_CLIENT !== 'pg') return;
+  await withDatabase(async (client) => {
+    const { rows: longs } = await client.query('select code, name, direction from languages where code = any($1)', [Object.keys(LANGUAGE_CODES)]);
+    if (!longs.length) return;
+    const { rows: tables } = await client.query(
+      "select table_name from information_schema.columns where table_schema = 'public' and column_name = 'languages_code' and table_name like '%\\_translations'",
+    );
+    await client.query('begin');
+    try {
+      for (const { code, name, direction } of longs) {
+        const short = LANGUAGE_CODES[code];
+        await client.query(
+          'insert into languages (code, name, direction) values ($1, $2, $3) on conflict (code) do nothing',
+          [short, short === 'fr' ? 'Français' : name, direction],
+        );
+        for (const { table_name: table } of tables) {
+          const { rowCount } = await client.query(`update "${table}" set languages_code = $1 where languages_code = $2`, [short, code]);
+          if (rowCount) console.log(`[obiou] languages: ${table} ${rowCount} row(s) ${code} -> ${short}`);
+        }
+        await client.query('delete from languages where code = $1', [code]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw new Error(`languages: ${err.message}`);
+    }
+    console.log(`[obiou] languages: ${longs.map((l) => l.code).join(', ')} replaced by their short code`);
+  });
+}
+
 async function allowPublicExports() {
   if (process.env.DB_CLIENT !== 'pg') return;
   await withDatabase(async (client) => {
@@ -212,6 +252,7 @@ async function main() {
     console.log('[obiou] no schema snapshot committed yet, skipping schema apply');
   }
   await createViews();
+  await normalizeLanguages();
   await allowPublicExports();
   await syncClaudeAccount();
 

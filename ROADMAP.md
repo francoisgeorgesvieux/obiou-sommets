@@ -71,6 +71,7 @@ Objectif de ce bloc : **une vraie sortie, saisie dans l'admin, visible et télé
 | 18 | **MCP admin, rôle Agent IA en brouillons** | Aide à la saisie ; demande les tests négatifs (publier, supprimer : refusés) avant activation. | à cadrer |
 | 19 | **Tableau de bord admin** (téléchargements, fiches non revérifiées depuis 12 mois, signalements) | Pilotage une fois qu'il y a du trafic et du contenu. | à cadrer |
 | 20 | **Grands sentiers en étapes** (Haeparang-gil, Jeju Olle : une page par sentier, étapes dans l'ordre), mode hiver et bulletins d'avalanche, PWA hors ligne, coréen | Backlog de saison (docs/02, phase 7), à trier selon les données. | à cadrer |
+| 21 | **Plusieurs accès pour un même itinéraire** (liste d'accès avec écarts km, D+ et durée, choix sur la carte) | Un même itinéraire se rejoint souvent par plusieurs parkings ou en bus. Idée gardée pour plus tard (décision du 2026-11-30) ; en attendant, un itinéraire par accès si la trace change, sinon les textes du point de départ. [Maquette](https://claude.ai/artifact/NoXwuXDKoHLcwhKuNJKZVY) | à cadrer, sans priorité |
 
 ## Dette et vérifications en attente (hors priorisation)
 
