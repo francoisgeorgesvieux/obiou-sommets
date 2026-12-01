@@ -1,6 +1,6 @@
 # obiou-sommets — contexte projet pour Claude
 
-> Document de passation vivant. Dernière mise à jour : **2026-11-26**.
+> Document de passation vivant. Dernière mise à jour : **2026-12-01**.
 
 ## Ce que c'est
 
@@ -64,6 +64,38 @@ Aucune feature ne se code sans sa fiche validée dans `docs/fiches/` (modèle `d
   les fichiers par `docker cp`. Snapshot réduit à 25 collections au plus (licence Core) : filtrer
   le YAML et l'appliquer en JSON (`schema apply` accepte les deux). L'ancien schéma appliqué, le
   `--dry-run` du nouveau a prévu 0 suppression ; dix scénarios par l'API verts (Directus 12.3).
+
+- **Feature 3, fiche itinéraire (fiche 03 validée le 2026-11-30, codée le 2026-12-01)** : page
+  `/itineraires/[slug]` rendue côté serveur, carte (IGN en France, **OpenTopoMap ailleurs** en
+  attendant MapTiler), profil lié à la carte au survol, téléchargements à l'adresse du site
+  `/itineraires/<slug>/trace.<format>`, redirigés vers `NUXT_CMS_URL/assets/<id>?download`.
+  - **Lecture publique** : vues `site.public_*` dans `apps/cms/db/views.sql` (schéma Postgres `site`,
+    que Directus ignore). `entrypoint.cjs` fait `drop schema site cascade` **avant** `schema apply`
+    (une vue bloquerait un changement de colonne) et rejoue le fichier **après**, en une
+    transaction. Le site lit sous le rôle `site_lecture` (`set local role` par transaction, dans
+    `server/utils/itineraires.ts`) : il ne lit que les vues. Toute colonne ajoutée à une vue doit
+    l'être aussi dans le contrat de `packages/db/test/views.test.ts`.
+  - **`packages/db`** : DDL tiré du snapshot (sans Directus), contenu synthétique (`SEED`), test de
+    contrat. Il faut Postgres + PostGIS : `TEST_DATABASE_URL` (CI : service postgis,
+    `REQUIRE_DATABASE_TESTS=1`). En local : `docker run -d --name obiou-test-pg -e
+    POSTGRES_PASSWORD=test -p 5440:5432 postgis/postgis:17-3.5-alpine`. Base pour les e2e et le
+    travail sur les pages : `pnpm --filter @obiou/db test-db <url-admin> [nom]`, puis
+    `NUXT_DATABASE_URL` (les e2e de la fiche ne tournent que sur ce contenu synthétique).
+  - **`packages/domain`** : types de la lecture publique et formats d'affichage (espace fine
+    insécable U+202F), pour le site et le futur MCP public.
+  - **Téléchargements** : `entrypoint.cjs` donne à la politique publique la lecture des fichiers
+    du seul dossier `exports` (ajoutée une fois, jamais écrasée). **Sans licence (local), Directus
+    ignore ce filtre et refuse (403)** : se vérifie sur staging ou en production.
+  - Directus local sur Mac : le schéma complet dépasse 25 collections ; réduire le snapshot aux 18
+    utiles et le passer par `docker cp` dans le conteneur `cms` arrêté, puis `docker start`. Les
+    traductions s'appellent **`traductions`** (alias), pas `translations`, dans l'API.
+  - **Codes de langue `fr` et `en` partout** (décision du propriétaire, 2026-12-01). Les langues
+    créées à la main étaient `fr-FR` / `en-US` : le hook de publication les refusait et le site ne
+    les lisait pas. `entrypoint.cjs` (`normalizeLanguages`) passe toute ligne `…_translations` au
+    code court puis supprime le long, une fois, en une transaction. Staging migré à la main le
+    2026-12-01 (8 lignes de `regions_translations`), production au premier démarrage du cms suivant.
+  - Playwright Firefox ne démarre pas dans le bac à sable de la session sur le Mac (« Could not
+    find profile folder ») : Chrome et Safari y passent, Firefox tourne dans le workflow `e2e.yml`.
 
 **Démarrer la phase 2 (CMS et pipeline GPX)**, voir la roadmap
 - **Modèle de données validé le 2026-09-18**, langues comprises :
@@ -162,8 +194,6 @@ Aucune feature ne se code sans sa fiche validée dans `docs/fiches/` (modèle `d
   ⚠️ Le dépôt est **public** : aucune trace réelle, coordonnée ou nom de lieu de départ n'y entre
   sans décision du propriétaire. Les traces « Santé »
   (Apple) ne sont pas joignables depuis la session : rien d'exporté dans le dossier partagé.
-- `packages/domain` et `db/views` n'existent pas encore (prévus en phase 1, reportés) : les créer
-  avec les collections.
 
 **Déjà vérifié, inutile de refaire** : le 2026-09-14, Directus en prod + staging (2FA, licence Open
 Innovation Grant), domaines HTTPS, plan IaC vide sur les deux environnements, carte IGN affichée ;

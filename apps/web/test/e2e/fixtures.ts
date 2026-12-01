@@ -45,6 +45,47 @@ export async function mapColors(page: Page): Promise<number> {
 export async function withoutMapTiles(page: Page): Promise<void> {
   await page.route((url) => IGN.test(url.hostname), (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
+  await withoutOutdoorTiles(page)
+}
+
+export const OPENTOPOMAP = /(^|\.)opentopomap\.org$/
+
+/** A transparent 1×1 PNG. */
+const EMPTY_TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+
+/** Outside France the map is OpenTopoMap raster tiles: answered with a blank tile, never fetched. */
+export async function withoutOutdoorTiles(page: Page): Promise<void> {
+  await page.route((url) => OPENTOPOMAP.test(url.hostname), (route) =>
+    route.fulfill({ body: EMPTY_TILE, contentType: 'image/png' }))
+}
+
+/**
+ * Pixels of the route's red line (#c62f22) on the map: the trace is drawn, not only the base map.
+ * Antialiasing blends the edges, so the count is of pixels close to that red.
+ */
+export async function tracePixels(page: Page): Promise<number> {
+  const png = (await mapScreenshot(page)).toString('base64')
+  return page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    let count = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (Math.abs(pixels[i]! - 0xc6) < 24 && Math.abs(pixels[i + 1]! - 0x2f) < 24 && Math.abs(pixels[i + 2]! - 0x22) < 24) count++
+    }
+    return count
+  }, png)
+}
+
+/** Declares an error status the test expects from the site (a 404 page), so it is not a problem. */
+export function expectHttpError(path: string, status: number): void {
+  test.info().annotations.push({ type: 'http-attendu', description: `${status} ${path}` })
 }
 
 // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- how Playwright types a fixture that provides no value
@@ -73,6 +114,8 @@ export const test = base.extend<{ noProblems: void }>({
         const url = new URL(response.url())
         if (response.status() < 400 || url.origin !== new URL(baseURL!).origin) return
         if (!target.database && url.pathname === '/api/health' && response.status() === 503) return
+        const attendu = `${response.status()} ${url.pathname}`
+        if (testInfo.annotations.some((a) => a.type === 'http-attendu' && a.description === attendu)) return
         problems.push(`HTTP ${response.status()} ${url.pathname}`)
       })
       await use()

@@ -8,16 +8,20 @@
  *   1. check the settings that fail silently, and make sure the PostGIS
  *      extension exists (geometry fields need it);
  *   2. `directus bootstrap` — install/migrate the database, create the first admin;
- *   3. apply the versioned schema snapshot, when one is committed;
- *   4. staging only: give Claude's test account its static API token (CLAUDE_API_TOKEN);
- *   5. hand off to pm2-runtime, exactly like the stock image.
+ *   3. apply the versioned schema snapshot, when one is committed, with the public views of the
+ *      site (`site` schema, db/views.sql) dropped before and created again after: a view would
+ *      block a column change;
+ *   4. move language codes to `fr` / `en`, then let visitors download the generated exports
+ *      (public read of the `exports` folder only);
+ *   5. staging only: give Claude's test account its static API token (CLAUDE_API_TOKEN);
+ *   6. hand off to pm2-runtime, exactly like the stock image.
  *
  * Any failing step exits non-zero so Railway keeps the previous deployment.
  */
 
 const { spawnSync, spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
-const { existsSync, realpathSync } = require('node:fs');
+const { existsSync, readFileSync, realpathSync } = require('node:fs');
 
 const node = process.execPath;
 const cwd = '/directus';
@@ -129,16 +133,127 @@ async function syncClaudeAccount() {
   }
 }
 
+async function withDatabase(work) {
+  const { Client } = apiRequire('pg');
+  const client = new Client({ connectionString: process.env.DB_CONNECTION_STRING });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The public views read by the site (docs/05). Dropped before `schema apply`, created after it. */
+const VIEWS = '/directus/obiou/views.sql';
+
+async function dropViews() {
+  if (process.env.DB_CLIENT !== 'pg') return;
+  await withDatabase((client) => client.query('drop schema if exists site cascade'));
+}
+
+async function createViews() {
+  if (process.env.DB_CLIENT !== 'pg' || !existsSync(VIEWS)) return;
+  const sql = readFileSync(VIEWS, 'utf8');
+  await withDatabase(async (client) => {
+    await client.query('begin');
+    try {
+      await client.query(sql);
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw new Error(`public views: ${err.message}`);
+    }
+    const { rows } = await client.query("select count(*)::int as n from information_schema.views where table_schema = 'site'");
+    console.log(`[obiou] public views: ${rows[0].n} in schema site`);
+  });
+}
+
+/**
+ * The site links downloads to Directus assets (/assets/<id>?download): the public policy may read
+ * the files of the `exports` folder, and only those (never the private GPX folder). Added once,
+ * never overwritten: a rule changed by hand in the admin stays as it is.
+ */
+const EXPORTS_RULE = { folder: { name: { _eq: 'exports' } } };
+
+/**
+ * Language codes are `fr` and `en` (docs/05): the publication hook and the site read those. The
+ * first languages were created by hand as `fr-FR` and `en-US` (Directus's defaults). Moves every
+ * translation row to the short code and removes the long one, in one transaction; does nothing
+ * once done. Decided by the owner on 2026-12-01.
+ */
+const LANGUAGE_CODES = { 'fr-FR': 'fr', 'en-US': 'en' };
+
+async function normalizeLanguages() {
+  if (process.env.DB_CLIENT !== 'pg') return;
+  await withDatabase(async (client) => {
+    const { rows: longs } = await client.query('select code, name, direction from languages where code = any($1)', [Object.keys(LANGUAGE_CODES)]);
+    if (!longs.length) return;
+    const { rows: tables } = await client.query(
+      "select table_name from information_schema.columns where table_schema = 'public' and column_name = 'languages_code' and table_name like '%\\_translations'",
+    );
+    await client.query('begin');
+    try {
+      for (const { code, name, direction } of longs) {
+        const short = LANGUAGE_CODES[code];
+        await client.query(
+          'insert into languages (code, name, direction) values ($1, $2, $3) on conflict (code) do nothing',
+          [short, short === 'fr' ? 'Français' : name, direction],
+        );
+        for (const { table_name: table } of tables) {
+          const { rowCount } = await client.query(`update "${table}" set languages_code = $1 where languages_code = $2`, [short, code]);
+          if (rowCount) console.log(`[obiou] languages: ${table} ${rowCount} row(s) ${code} -> ${short}`);
+        }
+        await client.query('delete from languages where code = $1', [code]);
+      }
+      await client.query('commit');
+    } catch (err) {
+      await client.query('rollback');
+      throw new Error(`languages: ${err.message}`);
+    }
+    console.log(`[obiou] languages: ${longs.map((l) => l.code).join(', ')} replaced by their short code`);
+  });
+}
+
+async function allowPublicExports() {
+  if (process.env.DB_CLIENT !== 'pg') return;
+  await withDatabase(async (client) => {
+    const access = await client.query('select policy from directus_access where role is null and "user" is null limit 1');
+    const policy = access.rows[0]?.policy;
+    if (!policy) {
+      console.warn('[obiou] WARNING: no public policy found; downloads of exports stay closed');
+      return;
+    }
+    const existing = await client.query(
+      "select id from directus_permissions where policy = $1 and collection = 'directus_files' and action = 'read'",
+      [policy],
+    );
+    if (existing.rowCount) {
+      console.log('[obiou] public read of files already set, left as it is');
+      return;
+    }
+    await client.query(
+      "insert into directus_permissions (collection, action, permissions, fields, policy) values ('directus_files', 'read', $1, '*', $2)",
+      [JSON.stringify(EXPORTS_RULE), policy],
+    );
+    console.log('[obiou] public read of the exports folder enabled');
+  });
+}
+
 async function main() {
   await checkDatabaseAndConfig();
   run('bootstrap', ['cli.js', 'bootstrap']);
 
   const snapshot = '/directus/snapshots/schema.yaml';
+  await dropViews();
   if (existsSync(snapshot)) {
     run('schema apply', ['cli.js', 'schema', 'apply', '--yes', snapshot]);
   } else {
     console.log('[obiou] no schema snapshot committed yet, skipping schema apply');
   }
+  await createViews();
+  await normalizeLanguages();
+  await allowPublicExports();
   await syncClaudeAccount();
 
   const pm2Runtime = apiRequire.resolve('pm2/bin/pm2-runtime');
