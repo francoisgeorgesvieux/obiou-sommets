@@ -89,6 +89,11 @@ Aucune feature ne se code sans sa fiche validée dans `docs/fiches/` (modèle `d
   - Directus local sur Mac : le schéma complet dépasse 25 collections ; réduire le snapshot aux 18
     utiles et le passer par `docker cp` dans le conteneur `cms` arrêté, puis `docker start`. Les
     traductions s'appellent **`traductions`** (alias), pas `translations`, dans l'API.
+  - **Codes de langue `fr` et `en` partout** (décision du propriétaire, 2026-12-01). Les langues
+    créées à la main étaient `fr-FR` / `en-US` : le hook de publication les refusait et le site ne
+    les lisait pas. `entrypoint.cjs` (`normalizeLanguages`) passe toute ligne `…_translations` au
+    code court puis supprime le long, une fois, en une transaction. Staging migré à la main le
+    2026-12-01 (8 lignes de `regions_translations`), production au premier démarrage du cms suivant.
   - Playwright Firefox ne démarre pas dans le bac à sable de la session sur le Mac (« Could not
     find profile folder ») : Chrome et Safari y passent, Firefox tourne dans le workflow `e2e.yml`.
 
