@@ -1,6 +1,6 @@
 # Fiche : Afficher la fiche d'un itinéraire
 
-> Statut : **validée** · Rédigée le 2026-11-28 · Validée le 2026-11-30 par le propriétaire
+> Statut : **livrée** · Rédigée le 2026-11-28 · Validée le 2026-11-30 par le propriétaire · En production le 2026-12-15 (PR #15)
 
 ## Problème
 
@@ -101,3 +101,12 @@ Le propriétaire a validé la fiche et les trois propositions :
   affiché en entier ; repassé en brouillon, 404 ; sentier côtier sans sommet affiché par sa région.
   **Limite** : sans licence, Directus ignore la règle qui ouvre le dossier `exports` (403 mesuré,
   200 sans la règle) ; le téléchargement se vérifie donc sur staging, qui a la licence.
+
+## Mise en production (2026-12-15)
+
+- Démo sur staging avec une vraie sortie (Sainte-Luce, depuis Strava, trace coupée au départ du
+  sentier sur la D1085 à la demande du propriétaire), validée par lui.
+- Premier appel réel au service d'altitude de l'IGN, sans anomalie.
+- Erreur 500 trouvée en démo : la première page après la veille interrogeait la base avant son
+  réveil. La lecture publique réessaie désormais environ 15 s sur les erreurs de connexion.
+- Codes de langue ramenés à `fr` et `en` (staging à la main, production par le cms au démarrage).

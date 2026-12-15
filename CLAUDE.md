@@ -65,7 +65,7 @@ Aucune feature ne se code sans sa fiche validée dans `docs/fiches/` (modèle `d
   le YAML et l'appliquer en JSON (`schema apply` accepte les deux). L'ancien schéma appliqué, le
   `--dry-run` du nouveau a prévu 0 suppression ; dix scénarios par l'API verts (Directus 12.3).
 
-- **Feature 3, fiche itinéraire (fiche 03 validée le 2026-11-30, codée le 2026-12-01)** : page
+- **Feature 3, fiche itinéraire (fiche 03 validée le 2026-11-30, en production le 2026-12-15, PR #15)** : page
   `/itineraires/[slug]` rendue côté serveur, carte (IGN en France, **OpenTopoMap ailleurs** en
   attendant MapTiler), profil lié à la carte au survol, téléchargements à l'adresse du site
   `/itineraires/<slug>/trace.<format>`, redirigés vers `NUXT_CMS_URL/assets/<id>?download`.
@@ -94,6 +94,9 @@ Aucune feature ne se code sans sa fiche validée dans `docs/fiches/` (modèle `d
     les lisait pas. `entrypoint.cjs` (`normalizeLanguages`) passe toute ligne `…_translations` au
     code court puis supprime le long, une fois, en une transaction. Staging migré à la main le
     2026-12-01 (8 lignes de `regions_translations`), production au premier démarrage du cms suivant.
+  - **Réveil de la base** : la base dort (veille Railway) ; la première lecture après la veille
+    était refusée (`ECONNREFUSED`, `ETIMEDOUT`, mesuré sur staging le 2026-12-15). `lirePublic`
+    réessaie 1, 2, 4 puis 8 s sur ces seules erreurs.
   - Playwright Firefox ne démarre pas dans le bac à sable de la session sur le Mac (« Could not
     find profile folder ») : Chrome et Safari y passent, Firefox tourne dans le workflow `e2e.yml`.
 
