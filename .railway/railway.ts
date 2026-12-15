@@ -46,7 +46,11 @@ export default defineRailway((ctx) => {
     // Custom domains in production only; staging keeps its *.up.railway.app domain.
     domains: prod ? [{ domain: "sommets.obiou.eu", port: 3000 }] : [],
     deploy: { restartPolicyMaxRetries: 5, ...idle },
-    env: { NUXT_DATABASE_URL: preserve(), NUXT_PUBLIC_SITE_URL: preserve(), PORT: preserve() },
+    // NUXT_CMS_URL: where the site sends trace downloads (Directus serves the exports folder).
+    env: {
+      NUXT_CMS_URL: prod ? "https://admin.sommets.obiou.eu" : "https://cms-staging-5f20.up.railway.app",
+      NUXT_DATABASE_URL: preserve(), NUXT_PUBLIC_SITE_URL: preserve(), PORT: preserve(),
+    },
   });
 
   const cms = service("cms", {

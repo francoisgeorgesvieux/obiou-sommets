@@ -1,10 +1,11 @@
 import * as h3 from 'h3'
 import { beforeEach, vi } from 'vitest'
 import * as db from '../../server/utils/db'
+import * as itineraires from '../../server/utils/itineraires'
 
 // The modules of server/utils, which Nitro auto-imports. A new one goes here too: until it does,
 // a route using it fails in tests with "<name> is not defined".
-const serverUtils = [db]
+const serverUtils = [db, itineraires]
 
 /**
  * Nitro auto-imports h3, useRuntimeConfig and the exports of server/utils when it builds the
@@ -15,10 +16,11 @@ const serverUtils = [db]
 
 export interface TestRuntimeConfig {
   databaseUrl: string
+  cmsUrl: string
   public: { siteUrl: string }
 }
 
-const defaults = (): TestRuntimeConfig => ({ databaseUrl: '', public: { siteUrl: 'http://localhost:3000' } })
+const defaults = (): TestRuntimeConfig => ({ databaseUrl: '', cmsUrl: '', public: { siteUrl: 'http://localhost:3000' } })
 
 /** What useRuntimeConfig() returns. Reset before each test; assign fields to change it. */
 export const runtimeConfig: TestRuntimeConfig = defaults()

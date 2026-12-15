@@ -7,6 +7,9 @@
   --alpage: #1f6f4f;
   --alpage-clair: #e3ede6;
   --alerte: #b3261e;
+  --alerte-clair: #f8e4e1;
+  --orange: #bf4a1c;
+  --orange-fonce: #a03d16;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-body: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -29,4 +32,9 @@ body {
 
 #__nuxt {
   height: 100%;
+}
+
+a {
+  color: var(--alpage);
+  text-underline-offset: 3px;
 }

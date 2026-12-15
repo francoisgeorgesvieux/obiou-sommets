@@ -22,6 +22,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // NUXT_DATABASE_URL — Railway reference to the Postgres service.
     databaseUrl: '',
+    // NUXT_CMS_URL — the Directus that serves the generated exports (downloads only).
+    cmsUrl: '',
     public: {
       // NUXT_PUBLIC_SITE_URL
       siteUrl: 'http://localhost:3000',
