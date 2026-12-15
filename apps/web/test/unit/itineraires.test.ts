@@ -1,7 +1,7 @@
 import { SEED, createTestDatabase } from '@obiou/db'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { exportUrl, lireExport, lireItineraire, lirePublic } from '../../server/utils/itineraires'
+import { exportUrl, isWaking, lireExport, lireItineraire, lirePublic } from '../../server/utils/itineraires'
 
 /**
  * A stand-in for postgres.js: `begin` runs the callback with a tagged template that answers each
@@ -172,5 +172,61 @@ describe.skipIf(!adminUrl)('lireItineraire on the real views', () => {
 
   it('cannot read a table, only the views', async () => {
     await expect(lirePublic(db, (tx) => tx`select * from public.itineraires`)).rejects.toThrow(/permission denied/)
+  })
+})
+
+describe('lirePublic, a database waking up', () => {
+  const waking = (code: string) => Object.assign(new Error(code), { code })
+
+  it('tries again while the database refuses or times out, then reads', async () => {
+    const failures = [waking('ECONNREFUSED'), waking('ETIMEDOUT')]
+    const begin = vi.fn(async (_mode: string, read: (tx: unknown) => Promise<unknown>) => {
+      const failure = failures.shift()
+      if (failure) throw failure
+      return read(vi.fn(async () => []))
+    })
+    const wait = vi.fn(async () => {})
+    const result = await lirePublic({ begin } as unknown as postgres.Sql, async () => 'lu', wait)
+    expect(result).toBe('lu')
+    expect(wait.mock.calls).toEqual([[1000], [2000]])
+  })
+
+  it('gives up after the last delay', async () => {
+    const begin = vi.fn(async () => {
+      throw waking('ECONNREFUSED')
+    })
+    const wait = vi.fn(async () => {})
+    await expect(lirePublic({ begin } as unknown as postgres.Sql, async () => 'lu', wait)).rejects.toThrow('ECONNREFUSED')
+    expect(begin).toHaveBeenCalledTimes(5)
+    expect(wait).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not try again on another error', async () => {
+    const begin = vi.fn(async () => {
+      throw Object.assign(new Error('permission denied'), { code: '42501' })
+    })
+    const wait = vi.fn(async () => {})
+    await expect(lirePublic({ begin } as unknown as postgres.Sql, async () => 'lu', wait)).rejects.toThrow('permission denied')
+    expect(wait).not.toHaveBeenCalled()
+  })
+
+  it('knows a waking database by its error code only', async () => {
+    expect(isWaking(waking('57P03'))).toBe(true)
+    expect(isWaking(new Error('x'))).toBe(false)
+    expect(isWaking(null)).toBe(false)
+  })
+
+  it('waits for real between tries by default', async () => {
+    vi.useFakeTimers()
+    const failures = [waking('ECONNREFUSED')]
+    const begin = vi.fn(async (_mode: string, read: (tx: unknown) => Promise<unknown>) => {
+      const failure = failures.shift()
+      if (failure) throw failure
+      return read(vi.fn(async () => []))
+    })
+    const pending = lirePublic({ begin } as unknown as postgres.Sql, async () => 'lu')
+    await vi.advanceTimersByTimeAsync(1000)
+    await expect(pending).resolves.toBe('lu')
+    vi.useRealTimers()
   })
 })
