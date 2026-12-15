@@ -19,16 +19,44 @@ import {
 } from '@obiou/domain'
 
 /**
+ * Waits before each new try to reach the database. The database sleeps when idle (Railway
+ * serverless) and wakes on the first connection, which is refused or times out until it is up:
+ * measured on staging on 2026-12-15, a page read right after the wake-up failed in 500.
+ */
+export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000]
+const WAKING = new Set(['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'CONNECT_TIMEOUT', 'CONNECTION_CLOSED', 'CONNECTION_ENDED', '57P03'])
+
+/** A database still waking up (connection refused or timed out, « the database system is starting up »). */
+export function isWaking(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' && WAKING.has(code)
+}
+
+/**
  * Reads the public site model (views of apps/cms/db/views.sql), never the tables: every query runs
  * in a read-only transaction under the `site_lecture` role, which may read the views and nothing
  * else. The role is set per transaction rather than per connection: if it were missing (a cms not
- * yet redeployed), only these pages fail, not the healthcheck.
+ * yet redeployed), only these pages fail, not the healthcheck. A database still waking up is tried
+ * again, about 15 s in all; any other error is not.
  */
-export function lirePublic<T>(db: postgres.Sql, read: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
-  return db.begin('read only', async (tx) => {
-    await tx`set local role site_lecture`
-    return read(tx)
-  }) as Promise<T>
+export async function lirePublic<T>(
+  db: postgres.Sql,
+  read: (tx: postgres.TransactionSql) => Promise<T>,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await (db.begin('read only', async (tx) => {
+        await tx`set local role site_lecture`
+        return read(tx)
+      }) as Promise<T>)
+    }
+    catch (error) {
+      const delay = RETRY_DELAYS_MS[attempt]
+      if (delay === undefined || !isWaking(error)) throw error
+      await wait(delay)
+    }
+  }
 }
 
 /** Where the site serves an export: a stable address, whatever stores the file. */
