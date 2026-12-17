@@ -5,7 +5,7 @@ import { baseURL, target } from './test/e2e/target'
 // the HTTP contract of the site. Run nightly and on demand (.github/workflows/e2e.yml), not on push.
 //
 //   pnpm --filter web e2e                                            local production build
-//   E2E_BASE_URL=https://web-staging-6028.up.railway.app pnpm --filter web e2e   a deployed site
+//   E2E_BASE_URL=https://staging.sommets.obiou.eu pnpm --filter web e2e   a deployed site
 export default defineConfig({
   testDir: 'test/e2e',
   fullyParallel: true,

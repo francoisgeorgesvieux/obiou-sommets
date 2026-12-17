@@ -30,6 +30,8 @@ describe('robots.txt', () => {
   it('keeps staging out of the index, whatever its site URL', async () => {
     runtimeConfig.public.siteUrl = 'https://web-staging-6028.up.railway.app'
     expect((await robotsFor('web-staging-6028.up.railway.app')).body).toBe(DISALLOW)
+    runtimeConfig.public.siteUrl = 'https://staging.sommets.obiou.eu'
+    expect((await robotsFor('staging.sommets.obiou.eu')).body).toBe(DISALLOW)
   })
 
   it('keeps a local server out of the index', async () => {

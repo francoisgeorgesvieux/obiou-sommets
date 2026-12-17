@@ -348,8 +348,12 @@ config du déploiement copié, donc **sans la veille** si elle a été activée 
 veille (variable sans effet `SLEEP_APPLIED_AT` posée pour ça sur TimescaleDB). Autre piège : la
 mémoire « moyenne » des métriques ne compte que les minutes éveillées ; le temps éveillé se lit dans
 les logs (`Starting Container` / `Stopping Container`). Le cms dort ~95 % du temps, réveillé par des
-robots scanneurs. Domaines :
-`web-staging-6028.up.railway.app`, `cms-staging-5f20.up.railway.app`.
+robots scanneurs. Domaines : **`staging.sommets.obiou.eu`** et **`admin.staging.sommets.obiou.eu`**
+(depuis le 2026-12-18), les adresses Railway `web-staging-6028.up.railway.app` et
+`cms-staging-5f20.up.railway.app` restent joignables.
+**Règle des sous-domaines, toutes apps obiou.eu** (validée par le propriétaire le 2026-12-17) :
+`[partie.][staging.]<app>.obiou.eu` (`accounting`, `sommets`, `studio`), racine = vitrine personnelle.
+Registre : https://claude.ai/artifact/T9bMMpaNttMmbPTQzJzXs8. DNS chez Hostinger (CNAME + TXT par domaine).
 ⚠️ La copie d'environnement a repris la même valeur de `POSTGRES_PASSWORD` que la production (bases
 distinctes, aucune exposée publiquement). Changer ce mot de passe demande un `ALTER USER` dans la
 base, pas seulement la variable : le volume est déjà initialisé.

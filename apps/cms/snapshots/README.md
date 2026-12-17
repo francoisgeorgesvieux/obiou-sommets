@@ -14,9 +14,9 @@ le prochain déploiement de `cms`**.
 
 ## Modifier le schéma
 
-1. Modifier dans l'admin **staging uniquement** (https://cms-staging-5f20.up.railway.app).
+1. Modifier dans l'admin **staging uniquement** (https://admin.staging.sommets.obiou.eu).
 2. Exporter : connecté à l'admin staging, ouvrir
-   https://cms-staging-5f20.up.railway.app/schema/snapshot?export=yaml ; le navigateur télécharge
+   https://admin.staging.sommets.obiou.eu/schema/snapshot?export=yaml ; le navigateur télécharge
    le fichier. (Autre voie : `npx directus schema snapshot` dans le conteneur, qui demande une clé
    SSH enregistrée chez Railway.)
 3. Remplacer `schema.yaml` par l'export, relire le diff, commit sur une branche, pousser la branche

@@ -34,7 +34,7 @@ jobs:
       # `local` reads a throwaway database with the synthetic content of @obiou/db (route pages).
       NUXT_DATABASE_URL: ${{ matrix.target == 'local' && 'postgres://postgres:test@localhost:5432/obiou_e2e' || '' }}
       # Empty for `local`: Playwright then builds the site and serves it itself.
-      E2E_BASE_URL: ${{ matrix.target == 'staging' && 'https://web-staging-6028.up.railway.app' || matrix.target == 'production' && 'https://sommets.obiou.eu' || '' }}
+      E2E_BASE_URL: ${{ matrix.target == 'staging' && 'https://staging.sommets.obiou.eu' || matrix.target == 'production' && 'https://sommets.obiou.eu' || '' }}
     services:
       postgres:
         image: postgis/postgis:17-3.5-alpine
