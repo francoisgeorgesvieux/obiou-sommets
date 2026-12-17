@@ -7,7 +7,7 @@
 
 ## Before you start
 
-- **Staging only**: https://cms-staging-5f20.up.railway.app. The schema is never edited in
+- **Staging only**: https://admin.staging.sommets.obiou.eu. The schema is never edited in
   production; it gets applied there later, from the snapshot. Staging goes to sleep when idle, so
   the first load can take half a minute.
 - **The labels below come from the Directus documentation** and from your screen. If something
@@ -82,7 +82,7 @@ a column holding the `id` of another region.
    Two collections appear. `regions_translations` is a junction table, which Directus often hides:
    if you don't see it in the list, look for the option that shows hidden collections.
 2. In **Content → Languages** (direct address:
-   https://cms-staging-5f20.up.railway.app/admin/content/languages), keep only **French** (`fr`)
+   https://admin.staging.sommets.obiou.eu/admin/content/languages), keep only **French** (`fr`)
    and **English** (`en`). Delete the
    others if Directus created any, and add these two if they are missing. **No Korean yet**: it will
    come later, as a single new row.
@@ -105,7 +105,7 @@ FR | EN tabs.
 
 ## Step 4 — Enter the four regions
 
-**Content → Regions → +** (https://cms-staging-5f20.up.railway.app/admin/content/regions), then fill
+**Content → Regions → +** (https://admin.staging.sommets.obiou.eu/admin/content/regions), then fill
 in both the FR and EN tabs of the Translations field:
 
 | `slug` | `niveau` | `parent` | Name (FR) | Name (EN) |

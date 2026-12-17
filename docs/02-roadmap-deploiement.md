@@ -80,7 +80,7 @@ téléchargement et l'import GPX admin. Décisions D1 à D8 écrites. Liste des 
   - Postgres **avec PostGIS** (et TimescaleDB), volume persistant, **région EU vérifiée** ;
   - bucket S3, région EU ;
   - service `cms` (Directus 12) et service `web` (Nuxt « hello carte ») branchés sur GitHub.
-- ✅ Domaines `*.up.railway.app` en staging, domaines personnalisés Hostinger en production.
+- ✅ Domaines personnalisés Hostinger en production, et en staging depuis le 2026-12-18 (`staging.sommets.obiou.eu`).
 - ~~Resend branché sur Directus~~ : abandonné, Railway Hobby bloque le SMTP sortant (14 sept. 2026).
 - ✅ Service `backup` (modèle d'obioucounting), plus un **test de restauration réel** (17 sept.).
 
